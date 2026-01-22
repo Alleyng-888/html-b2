@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bầu Cua Tôm Cá</title>
+    <link rel="stylesheet" href="game.css">
+</head>
+<body class="cartoon">
+
+<div class="game-container">
+
+    <!-- HEADER -->
+    <header class="game-header">
+        <div class="game-title">
+            <h1>🎲 BẦU CUA TÔM CÁ</h1>
+        </div>
+        <div class="timer-section">
+            <div class="timer-label">Thời gian đặt cược</div>
+            <div class="timer-display"><span id="seconds">15</span>s</div>
+            <div class="timer-bar">
+                <div class="timer-progress" id="timerProgress"></div>
+            </div>
+        </div>
+        <div class="balance-section">
+            <div class="balance-label">Số dư của bạn</div>
+            <div class="balance-amount">💰 <span id="balance">20.30M</span></div>
+        </div>
+    </header>
+
+    <!-- MAIN GAME AREA -->
+    <div class="game-area">
+        
+        <!-- LEFT PLAYERS -->
+        <div class="players-side left-side" id="leftPlayers">
+            <!-- Bot players will be added here dynamically -->
+        </div>
+
+        <!-- CENTER AREA -->
+        <div class="center-game">
+            <!-- DICE BOWL - úp ngược -->
+            <div class="dice-bowl-container">
+                <div class="plate">
+                    <div class="dice-on-plate">
+                        <div class="dice-cube">🎲</div>
+                        <div class="dice-cube">🎲</div>
+                        <div class="dice-cube">🎲</div>
+                    </div>
+                    <div class="bowl-cover"></div>
+                </div>
+            </div>
+
+            <!-- DICE DISPLAY -->
+            <div class="dice-area">
+                <div class="dice-label">🎲 KẾT QUẢ</div>
+                <div class="dice-result">
+                    <div class="dice-item">🐟</div>
+                    <div class="dice-item">🦀</div>
+                    <div class="dice-item"><img src="gourd.png" alt="Bầu" class="dice-img"></div>
+                </div>
+            </div>
+
+            <!-- BETTING BOARD -->
+            <div class="board">
+                <div class="cell fish" data-animal="fish">
+                    <div class="cell-icon">🐟</div>
+                    <div class="cell-label">Cá</div>
+                    <div class="odds-label">1:1</div>
+                </div>
+                <div class="cell crab" data-animal="crab">
+                    <div class="cell-icon">🦀</div>
+                    <div class="cell-label">Cua</div>
+                    <div class="odds-label">1:1</div>
+                </div>
+                <div class="cell shrimp" data-animal="shrimp">
+                    <div class="cell-icon">🦐</div>
+                    <div class="cell-label">Tôm</div>
+                    <div class="odds-label">1:1</div>
+                </div>
+                <div class="cell rooster" data-animal="rooster">
+                    <div class="cell-icon">🐓</div>
+                    <div class="cell-label">Gà</div>
+                    <div class="odds-label">1:1</div>
+                </div>
+                <div class="cell deer" data-animal="deer">
+                    <div class="cell-icon">🦌</div>
+                    <div class="cell-label">Nai</div>
+                    <div class="odds-label">1:1</div>
+                </div>
+                <div class="cell gourd" data-animal="gourd">
+                    <div class="cell-icon"><img src="gourd.png" alt="Bầu" class="icon-img"></div>
+                    <div class="cell-label">Bầu</div>
+                    <div class="odds-label">1:1</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT PLAYERS -->
+        <div class="players-side right-side" id="rightPlayers">
+            <!-- Bot players will be added here dynamically -->
+            <div class="player-card you">
+                <div class="player-avatar">😎</div>
+                <div class="player-name">BẠN</div>
+                <div class="player-balance"><span id="main-player-balance">20.3M</span></div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- CHIPS -->
+    <div class="chips-section">
+        <div class="chips-label">Chọn mệnh giá:</div>
+        <div class="chips">
+            <div class="chip chip-100" data-value="100000">100K</div>
+            <div class="chip chip-500" data-value="500000">500K</div>
+            <div class="chip chip-1m" data-value="1000000">1M</div>
+            <div class="chip chip-5m" data-value="5000000">5M</div>
+        </div>
+    </div>
+
+    <!-- ACTIONS -->
+    <div class="actions">
+        <button class="btn-reset">🔄 RESET</button>
+        <button class="btn-confirm">✅ XÁC NHẬN</button>
+        <button class="btn-roll">🎲 LẮC XÍ NGẦU</button>
+    </div>
+
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>

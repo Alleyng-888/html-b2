@@ -1,0 +1,698 @@
+// Game State
+const gameState = {
+    balance: 20300000,
+    currentBet: 0,
+    selectedChip: 0,
+    bets: {
+        fish: 0,
+        crab: 0,
+        shrimp: 0,
+        rooster: 0,
+        deer: 0,
+        gourd: 0
+    },
+    timer: 15,
+    isPlaying: false,
+    timerInterval: null
+};
+
+// Animal icons mapping
+const animalIcons = {
+    fish: '🐟',
+    crab: '🦀',
+    shrimp: '🦐',
+    rooster: '🐓',
+    deer: '🦌',
+    gourd: '<img src="gourd.png" alt="Bầu" class="dice-img">'
+};
+
+// Bot players
+const botPlayers = [
+    { 
+        name: 'Player 1', 
+        balance: 15200000, 
+        avatar: '👨‍💼',
+        bets: {}
+    },
+    { 
+        name: 'Player 2', 
+        balance: 32500000, 
+        avatar: '👩‍🦰',
+        bets: {}
+    },
+    { 
+        name: 'Player 3', 
+        balance: 8700000, 
+        avatar: '👨‍🎓',
+        bets: {}
+    }
+];
+
+// Initialize game
+function init() {
+    updateBalance();
+    setupEventListeners();
+    addExitButton();
+    startNewRound();
+}
+
+// Add exit button to header
+function addExitButton() {
+    const header = document.querySelector('.game-header');
+    const exitBtn = document.createElement('button');
+    exitBtn.className = 'exit-btn';
+    exitBtn.innerHTML = '❌ Thoát';
+    exitBtn.onclick = handleExit;
+    
+    const gameTitle = document.querySelector('.game-title');
+    gameTitle.appendChild(exitBtn);
+}
+
+// Setup event listeners
+function setupEventListeners() {
+    // Chip selection
+    document.querySelectorAll('.chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+            document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            gameState.selectedChip = parseInt(chip.dataset.value);
+        });
+    });
+
+    // Cell betting
+    document.querySelectorAll('.cell').forEach(cell => {
+        cell.addEventListener('click', () => {
+            if (!gameState.isPlaying || gameState.selectedChip === 0) return;
+            
+            const animal = cell.dataset.animal;
+            placeBet(animal, cell);
+        });
+    });
+
+    // Buttons
+    document.querySelector('.btn-reset').addEventListener('click', resetBets);
+    document.querySelector('.btn-confirm').addEventListener('click', confirmBets);
+    document.querySelector('.btn-roll').addEventListener('click', rollDice);
+}
+
+// Place bet
+function placeBet(animal, cell) {
+    const betAmount = gameState.selectedChip;
+    
+    if (gameState.balance < betAmount) {
+        showNotEnoughMoneyDialog();
+        return;
+    }
+
+    gameState.bets[animal] += betAmount;
+    gameState.currentBet += betAmount;
+    
+    // Add visual chip on cell with avatar
+    let chipDisplay = cell.querySelector('.bet-chips');
+    if (!chipDisplay) {
+        chipDisplay = createChipDisplay(cell);
+    }
+    updateChipDisplay(chipDisplay, gameState.bets[animal]);
+}
+
+// Create chip display on cell
+function createChipDisplay(cell) {
+    const chipDisplay = document.createElement('div');
+    chipDisplay.className = 'bet-chips';
+    chipDisplay.innerHTML = `
+        <div class="bet-avatar">😎</div>
+        <div class="bet-amount"></div>
+    `;
+    cell.appendChild(chipDisplay);
+    return chipDisplay;
+}
+
+// Update chip display
+function updateChipDisplay(chipDisplay, amount) {
+    const amountEl = chipDisplay.querySelector('.bet-amount');
+    amountEl.textContent = formatMoney(amount);
+    chipDisplay.style.display = amount > 0 ? 'flex' : 'none';
+}
+
+// Reset bets
+function resetBets() {
+    if (!gameState.isPlaying) return;
+    
+    gameState.bets = {
+        fish: 0,
+        crab: 0,
+        shrimp: 0,
+        rooster: 0,
+        deer: 0,
+        gourd: 0
+    };
+    gameState.currentBet = 0;
+    
+    document.querySelectorAll('.bet-chips').forEach(chip => {
+        chip.style.display = 'none';
+    });
+}
+
+// Confirm bets
+function confirmBets() {
+    if (gameState.currentBet === 0) {
+        alert('Vui lòng đặt cược trước!');
+        return;
+    }
+    
+    // Chỉ lock button, không trừ tiền (sẽ trừ sau khi tính kết quả)
+    document.querySelector('.btn-confirm').disabled = true;
+    document.querySelector('.btn-reset').disabled = true;
+}
+
+// Start new round
+function startNewRound() {
+    gameState.isPlaying = true;
+    gameState.timer = 15;
+    gameState.currentBet = 0;
+    
+    resetBets();
+    
+    document.querySelector('.btn-confirm').disabled = false;
+    document.querySelector('.btn-reset').disabled = false;
+    
+    // Bots place random bets
+    botPlaceBets();
+    
+    // Start timer
+    startTimer();
+}
+
+// Timer countdown
+function startTimer() {
+    updateTimerDisplay();
+    
+    gameState.timerInterval = setInterval(() => {
+        gameState.timer--;
+        updateTimerDisplay();
+        
+        if (gameState.timer <= 0) {
+            clearInterval(gameState.timerInterval);
+            endBettingPhase();
+        }
+    }, 1000);
+}
+
+// Update timer display
+function updateTimerDisplay() {
+    document.getElementById('seconds').textContent = gameState.timer.toString().padStart(2, '0');
+    const progress = (gameState.timer / 15) * 100;
+    document.getElementById('timerProgress').style.width = progress + '%';
+}
+
+// End betting phase
+function endBettingPhase() {
+    gameState.isPlaying = false;
+    
+    // Auto-confirm if player has bets but didn't confirm
+    if (gameState.currentBet === 0) {
+        // Player didn't place any bet, just lock buttons
+    }
+    
+    document.querySelector('.btn-confirm').disabled = true;
+    document.querySelector('.btn-reset').disabled = true;
+    
+    // Roll dice
+    setTimeout(() => {
+        rollDice();
+    }, 500);
+}
+
+// Roll dice with bowl animation
+function rollDice() {
+    // Disable all buttons during roll
+    document.querySelectorAll('button').forEach(btn => btn.disabled = true);
+    
+    // Generate results
+    const results = [
+        getRandomAnimal(),
+        getRandomAnimal(),
+        getRandomAnimal()
+    ];
+    
+    // Start bowl animation
+    animateBowlCover(results);
+}
+
+// Animate bowl cover
+function animateBowlCover(results) {
+    const bowlContainer = document.querySelector('.dice-bowl-container');
+    const plate = document.querySelector('.plate');
+    const bowlCover = document.querySelector('.bowl-cover');
+    const diceArea = document.querySelector('.dice-area');
+    
+    // Hide current dice result
+    diceArea.style.opacity = '0.3';
+    
+    // Show bowl container using visibility
+    bowlContainer.classList.add('active');
+    
+    // Show dice on plate
+    setTimeout(() => {
+        plate.style.opacity = '1';
+    }, 100);
+    
+    // Bowl cover and plate move down together (1 second)
+    setTimeout(() => {
+        bowlCover.classList.add('cover-down');
+        plate.classList.add('moving-down');
+    }, 300);
+    
+    // Start shaking after covered
+    setTimeout(() => {
+        plate.classList.add('shaking');
+        bowlCover.classList.add('shaking');
+        
+        // Shake for 2.5 seconds
+        setTimeout(() => {
+            plate.classList.remove('shaking');
+            bowlCover.classList.remove('shaking');
+            
+            // Lift bowl cover and plate - opening animation
+            setTimeout(() => {
+                bowlCover.classList.add('cover-up');
+                bowlCover.classList.remove('cover-down');
+                plate.classList.add('moving-up');
+                plate.classList.remove('moving-down');
+                
+                // Hide bowl container and show results
+                setTimeout(() => {
+                    bowlContainer.classList.remove('active');
+                    plate.style.opacity = '0';
+                    plate.classList.remove('shaking');
+                    bowlCover.classList.remove('cover-up', 'shaking');
+                    
+                    // Show results
+                    showResults(results);
+                    diceArea.style.opacity = '1';
+                }, 1000);
+            }, 500);
+        }, 2500);
+    }, 1300);
+}
+
+// Get random animal
+function getRandomAnimal() {
+    const animals = ['fish', 'crab', 'shrimp', 'rooster', 'deer', 'gourd'];
+    return animals[Math.floor(Math.random() * animals.length)];
+}
+
+// Show results
+function showResults(results) {
+    const diceItems = document.querySelectorAll('.dice-item');
+    
+    // Display final results
+    results.forEach((animal, index) => {
+        if (animal === 'gourd') {
+            diceItems[index].innerHTML = animalIcons[animal];
+        } else {
+            diceItems[index].textContent = animalIcons[animal];
+        }
+    });
+    
+    // Show result popup
+    showResultPopup(results);
+    
+    // Calculate winnings
+    setTimeout(() => {
+        calculateWinnings(results);
+        
+        // Start new round after 3 seconds
+        setTimeout(() => {
+            hideResultPopup();
+            
+            if (gameState.balance <= 0) {
+                showNoMoneyDialog();
+            } else {
+                startNewRound();
+            }
+        }, 3000);
+    }, 1000);
+}
+
+// Show result popup
+function showResultPopup(results) {
+    const popup = document.createElement('div');
+    popup.className = 'result-popup';
+    popup.innerHTML = `
+        <div class="result-popup-content">
+            <h2>🎉 KẾT QUẢ 🎉</h2>
+            <div class="result-dice">
+                ${results.map(animal => {
+                    if (animal === 'gourd') {
+                        return `<div class="result-dice-item">${animalIcons[animal]}</div>`;
+                    }
+                    return `<div class="result-dice-item">${animalIcons[animal]}</div>`;
+                }).join('')}
+            </div>
+        </div>
+    `;
+    document.body.appendChild(popup);
+    
+    setTimeout(() => popup.classList.add('show'), 100);
+}
+
+// Hide result popup
+function hideResultPopup() {
+    const popup = document.querySelector('.result-popup');
+    if (popup) {
+        popup.classList.remove('show');
+        setTimeout(() => popup.remove(), 300);
+    }
+}
+
+// Calculate winnings
+function calculateWinnings(results) {
+    let totalWin = 0;
+    let totalBetAmount = 0;
+    
+    // Count each animal in results
+    const counts = {};
+    results.forEach(animal => {
+        counts[animal] = (counts[animal] || 0) + 1;
+    });
+    
+    // Calculate winnings for each bet
+    Object.keys(gameState.bets).forEach(animal => {
+        const betAmount = gameState.bets[animal];
+        totalBetAmount += betAmount;
+        if (betAmount > 0) {
+            const multiplier = counts[animal] || 0;
+            if (multiplier > 0) {
+                // Thắng: cợc × số lần xuất hiện
+                totalWin += betAmount * multiplier;
+            }
+        }
+    });
+    
+    // Tính lợi nhuận ròng
+    const netChange = totalWin - totalBetAmount;
+    
+    console.log('DEBUG:', { totalWin, totalBetAmount, netChange, balance: gameState.balance });
+    
+    // Update balance
+    if (totalBetAmount > 0) {
+        gameState.balance += netChange;
+        updateBalance();
+        
+        const balanceEl = document.querySelector('.balance-amount');
+        showMoneyChange(netChange, balanceEl);
+        if (netChange > 0) {
+            balanceEl.classList.add('balance-increase');
+            setTimeout(() => balanceEl.classList.remove('balance-increase'), 1000);
+        } else {
+            balanceEl.classList.add('balance-decrease');
+            setTimeout(() => balanceEl.classList.remove('balance-decrease'), 500);
+        }
+    }
+    
+    // Update bot balances with actual calculations
+    updateBotBalances(results);
+}
+
+// Show money change animation
+function showMoneyChange(amount, targetElement) {
+    const changeEl = document.createElement('div');
+    changeEl.className = amount > 0 ? 'money-change money-increase' : 'money-change money-decrease';
+    const sign = amount > 0 ? '+' : '−';
+    changeEl.textContent = sign + formatMoney(Math.abs(amount));
+    
+    targetElement.style.position = 'relative';
+    targetElement.appendChild(changeEl);
+    
+    setTimeout(() => changeEl.remove(), 2000);
+}
+
+// Bot place bets
+function botPlaceBets() {
+    const animals = ['fish', 'crab', 'shrimp', 'rooster', 'deer', 'gourd'];
+    
+    botPlayers.forEach((bot, botIndex) => {
+        // Check if bot has no money left - replace with new bot
+        if (bot.balance <= 0) {
+            // Generate new bot
+            const botNames = ['Minh', 'Tuấn', 'Linh', 'Hà', 'Quân', 'Dương', 'Thắng', 'Hùng'];
+            const botAvatars = ['👨‍💼', '👩‍🦰', '👨‍🎓', '👩‍💻', '👨‍🔧', '👩‍🏫', '👨‍⚕️', '👩‍🌾'];
+            const randomName = botNames[Math.floor(Math.random() * botNames.length)];
+            const randomAvatar = botAvatars[Math.floor(Math.random() * botAvatars.length)];
+            
+            botPlayers[botIndex] = {
+                name: randomName,
+                balance: 20000000,
+                avatar: randomAvatar,
+                bets: {}
+            };
+            
+            // Update display
+            updateBotPlayerCard(botIndex, botPlayers[botIndex]);
+        }
+        
+        // Reset bot bets
+        bot.bets = {
+            fish: 0,
+            crab: 0,
+            shrimp: 0,
+            rooster: 0,
+            deer: 0,
+            gourd: 0
+        };
+        
+        // Random number of bets (1-3)
+        const betCount = Math.floor(Math.random() * 3) + 1;
+        const betValues = [100000, 500000, 1000000];
+        let totalBotBet = 0;
+        
+        for (let i = 0; i < betCount; i++) {
+            const randomAnimal = animals[Math.floor(Math.random() * animals.length)];
+            const randomBetValue = betValues[Math.floor(Math.random() * betValues.length)];
+            
+            if (bot.balance >= randomBetValue + totalBotBet) {
+                bot.bets[randomAnimal] = (bot.bets[randomAnimal] || 0) + randomBetValue;
+                totalBotBet += randomBetValue;
+            }
+        }
+        
+        // Không trừ tiền bot khi đặt cược (sẽ trừ sau khi tính kết quả)
+        updateBotDisplay(botIndex);
+        
+        // Show bot bets on cells
+        displayBotBets(bot, botIndex);
+    });
+}
+
+// Update bot player card display
+function updateBotPlayerCard(botIndex, bot) {
+    const playerCards = document.querySelectorAll('.player-card:not(.you)');
+    if (playerCards[botIndex]) {
+        const nameEl = playerCards[botIndex].querySelector('.player-name');
+        const avatarEl = playerCards[botIndex].querySelector('.player-avatar');
+        const balanceEl = playerCards[botIndex].querySelector('.player-balance');
+        
+        if (nameEl) nameEl.textContent = bot.name;
+        if (avatarEl) avatarEl.textContent = bot.avatar;
+        if (balanceEl) balanceEl.textContent = '💰 ' + formatMoney(bot.balance);
+    }
+}
+
+// Update bot display
+function updateBotDisplay(botIndex) {
+    const playerCards = document.querySelectorAll('.player-card:not(.you)');
+    if (playerCards[botIndex]) {
+        const balanceEl = playerCards[botIndex].querySelector('.player-balance');
+        const oldBalance = botPlayers[botIndex].balance;
+        balanceEl.textContent = '💰 ' + formatMoney(botPlayers[botIndex].balance);
+        
+        // Tính toán số tiền thay đổi
+        const totalBotBet = Object.values(botPlayers[botIndex].bets).reduce((sum, bet) => sum + bet, 0);
+        if (totalBotBet > 0) {
+            showMoneyChange(-totalBotBet, balanceEl);
+        }
+        
+        // Animation khi trừ tiền
+        balanceEl.classList.add('balance-decrease');
+        setTimeout(() => balanceEl.classList.remove('balance-decrease'), 500);
+    }
+}
+
+// Display bot bets on cells
+function displayBotBets(bot, botIndex) {
+    Object.keys(bot.bets).forEach(animal => {
+        if (bot.bets[animal] > 0) {
+            const cell = document.querySelector(`[data-animal="${animal}"]`);
+            if (cell) {
+                let botBetDisplay = cell.querySelector(`.bot-bet-${botIndex}`);
+                if (!botBetDisplay) {
+                    botBetDisplay = createBotBetDisplay(cell, botIndex, bot.avatar);
+                }
+                const amountSpan = botBetDisplay.querySelector('.bot-amount');
+                amountSpan.textContent = formatMoney(bot.bets[animal]);
+                botBetDisplay.style.display = 'flex';
+            }
+        }
+    });
+}
+
+// Create bot bet display
+function createBotBetDisplay(cell, botIndex, avatar) {
+    const botBet = document.createElement('div');
+    botBet.className = `bot-bet bot-bet-${botIndex}`;
+    botBet.innerHTML = `
+        <div class="bet-avatar">${avatar}</div>
+        <div class="bot-amount"></div>
+    `;
+    cell.appendChild(botBet);
+    return botBet;
+}
+
+// Update bot balances based on results
+function updateBotBalances(results) {
+    const playerCards = document.querySelectorAll('.player-card:not(.you)');
+    
+    botPlayers.forEach((bot, index) => {
+        // Count each animal in results
+        const counts = {};
+        results.forEach(animal => {
+            counts[animal] = (counts[animal] || 0) + 1;
+        });
+        
+        let totalWin = 0;
+        let totalBetAmount = 0;
+        
+        // Calculate bot winnings
+        Object.keys(bot.bets).forEach(animal => {
+            const betAmount = bot.bets[animal];
+            totalBetAmount += betAmount;
+            if (betAmount > 0) {
+                const multiplier = counts[animal] || 0;
+                if (multiplier > 0) {
+                    totalWin += betAmount * multiplier;
+                }
+            }
+        });
+        
+        // Tính lợi nhuận ròng
+        const netChange = totalWin - totalBetAmount;
+        
+        // Update bot balance
+        if (totalBetAmount > 0) {
+            bot.balance += netChange;
+        }
+        
+        // Update display
+        if (playerCards[index]) {
+            const balanceEl = playerCards[index].querySelector('.player-balance');
+            balanceEl.textContent = '💰 ' + formatMoney(bot.balance);
+            
+            // Show money change based on result
+            if (totalBetAmount > 0) {
+                showMoneyChange(netChange, balanceEl);
+                if (netChange > 0) {
+                    balanceEl.classList.add('balance-increase');
+                    setTimeout(() => balanceEl.classList.remove('balance-increase'), 1000);
+                } else {
+                    balanceEl.classList.add('balance-decrease');
+                    setTimeout(() => balanceEl.classList.remove('balance-decrease'), 500);
+                }
+            }
+        }
+        
+        // Clear bot bets display
+        clearBotBetsDisplay(index);
+    });
+}
+
+// Clear bot bets display
+function clearBotBetsDisplay(botIndex) {
+    document.querySelectorAll(`.bot-bet-${botIndex}`).forEach(bet => {
+        bet.style.display = 'none';
+    });
+}
+
+// Update balance
+function updateBalance() {
+    document.getElementById('balance').textContent = formatMoney(gameState.balance);
+    const mainPlayerBalance = document.getElementById('main-player-balance');
+    if (mainPlayerBalance) {
+        mainPlayerBalance.textContent = formatMoney(gameState.balance);
+    }
+}
+
+// Format money
+function formatMoney(amount) {
+    if (amount >= 1000000) {
+        return (amount / 1000000).toFixed(1) + 'M';
+    } else if (amount >= 1000) {
+        return (amount / 1000).toFixed(0) + 'K';
+    }
+    return amount.toString();
+}
+
+// Show not enough money dialog
+function showNotEnoughMoneyDialog() {
+    const dialog = confirm('Số dư không đủ để đặt cược!\n\nBạn có muốn nạp thêm tiền không?');
+    
+    if (dialog) {
+        showDepositDialog();
+    }
+}
+
+// Show no money dialog
+function showNoMoneyDialog() {
+    const message = `Rất tiếc! Bạn đã hết tiền chơi 😢\n\nĐừng bỏ cuộc! Vận may đang chờ bạn phía trước.\nNạp thêm tiền để tiếp tục chinh phục!`;
+    
+    const deposit = confirm(message);
+    
+    if (deposit) {
+        showDepositDialog();
+    } else {
+        alert('Hẹn gặp lại bạn! Chúc bạn may mắn lần sau! 🍀');
+    }
+}
+
+// Show deposit dialog
+function showDepositDialog() {
+    const amount = prompt('Nhập số tiền muốn nạp (VND):', '10000000');
+    
+    if (amount && !isNaN(amount) && parseInt(amount) > 0) {
+        gameState.balance += parseInt(amount);
+        updateBalance();
+        alert(`Nạp tiền thành công!\n+${formatMoney(parseInt(amount))}`);
+        
+        if (!gameState.isPlaying) {
+            startNewRound();
+        }
+    }
+}
+
+// Handle exit
+function handleExit() {
+    const messages = [
+        `Bạn đang có ${formatMoney(gameState.balance)} trong tài khoản!\n\nVận may đang mỉm cười với bạn đấy!\nChắc chắn muốn rời đi?`,
+        `Chờ đã! 🎰\n\nVòng tiếp theo có thể là vòng của bạn!\nBạn thực sự muốn bỏ lỡ cơ hội này?`,
+        `Đừng đi mà! 😢\n\nChỉ cần một chút may mắn nữa thôi!\nTiếp tục chơi nhé?`
+    ];
+    
+    const randomMessage = messages[Math.floor(Math.random() * messages.length)];
+    const confirmExit = confirm(randomMessage);
+    
+    if (confirmExit) {
+        const finalConfirm = confirm(`Số dư cuối cùng: ${formatMoney(gameState.balance)}\n\nCảm ơn bạn đã chơi!\nChúc bạn may mắn lần sau! 🍀\n\nXác nhận thoát?`);
+        
+        if (finalConfirm) {
+            alert('Hẹn gặp lại! 👋');
+            window.close();
+            // If window.close doesn't work, redirect
+            setTimeout(() => {
+                window.location.href = 'about:blank';
+            }, 100);
+        }
+    }
+}
+
+// Initialize game when page loads
+window.addEventListener('DOMContentLoaded', init);
